@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: exportcomments-frontend-newui
+spec:
+  type: ClusterIP
+  selector:
+    app: exportcomments-frontend-newui
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

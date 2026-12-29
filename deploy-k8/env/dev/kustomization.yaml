@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: dev
+
+resources:
+- ../../base
+- vault-store.yaml
+- basic-auth.yaml
+- harbor-pull.yaml
+
+patches:
+- patch: |-
+    - op: replace
+      path: /spec/rules/0/host
+      value: newui-dev.exportcomments.io
+    - op: add
+      path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
+      value: dev-exportcomments-frontend-newui-auth@kubernetescrd
+  target:
+    kind: Ingress
+    name: exportcomments-frontend-newui
+
+images:
+- name: harbor-ind-s2.intelligaia.com/intelligaia/exportcomments-frontend-newui
+  newName: harbor-ind-s2.intelligaia.com/intelligaia/exportcomments-frontend-newui
+  newTag: placeholder

@@ -1,0 +1,20 @@
+# Dev auto-syncs from `develop` (prune + self-heal), so the CI image-bump commit rolls out by itself.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: exportcomments-frontend-newui-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/yashwant-intelligaia/exportcomments-newui.git
+    targetRevision: develop
+    path: deploy-k8/env/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dev
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true

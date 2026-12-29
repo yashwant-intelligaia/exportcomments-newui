@@ -1,0 +1,78 @@
+name: Build, Push & Deploy
+
+on:
+  push:
+    branches: [develop]
+    paths-ignore: ['deploy-k8/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: harbor-ind-s2.intelligaia.com
+  PROJECT: intelligaia
+  IMAGE_NAME: exportcomments-frontend-newui
+
+jobs:
+  build-push-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set env vars
+        id: vars
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "ENV_NAME=dev" >> "$GITHUB_OUTPUT"
+          echo "API_BASE=https://dev-api.exportcomments.io/" >> "$GITHUB_OUTPUT"
+          echo "API_KOA2=https://dev-api.exportcomments.io/v2/" >> "$GITHUB_OUTPUT"
+          echo "APP_HOST=newui-dev.exportcomments.io" >> "$GITHUB_OUTPUT"
+          echo "USE_DEV=true" >> "$GITHUB_OUTPUT"
+          echo "SHORT_SHA=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: harbor-ind-s2.intelligaia.com
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          # NEXT_PUBLIC_* are baked in at build time, so each environment gets its own image.
+          build-args: |
+            NEXT_PUBLIC_BASE_URL=${{ steps.vars.outputs.API_BASE }}
+            NEXT_PUBLIC_KOA2_BASE_URL=${{ steps.vars.outputs.API_KOA2 }}
+            NEXT_PUBLIC_USE_DEV_ENV=${{ steps.vars.outputs.USE_DEV }}
+            NEXT_PUBLIC_HOSTNAME=${{ steps.vars.outputs.APP_HOST }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.IMAGE_NAME }}:sha-${{ steps.vars.outputs.SHORT_SHA }}
+            ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.ENV_NAME }}-latest
+
+      - name: Download kustomize
+        run: |
+          curl -sLo kustomize.tar.gz https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz
+          tar xzf kustomize.tar.gz
+
+      - name: Update Kustomize overlay image tag
+        run: |
+          cd deploy-k8/env/${{ steps.vars.outputs.ENV_NAME }}
+          ../../../kustomize edit set image \
+            "${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.IMAGE_NAME }}=${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ env.IMAGE_NAME }}:sha-${{ steps.vars.outputs.SHORT_SHA }}"
+
+      - name: Commit and push overlay update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add deploy-k8/env/${{ steps.vars.outputs.ENV_NAME }}/kustomization.yaml
+          git diff --cached --quiet || git commit -m "chore(deploy): bump ${{ steps.vars.outputs.ENV_NAME }} image to sha-${{ steps.vars.outputs.SHORT_SHA }} [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}

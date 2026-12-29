@@ -1,0 +1,44 @@
+# BasicAuth for the dev site.
+# Credentials live in Vault at secrets/dev/exportcomments-frontend-newui/app
+# (BASIC_AUTH_USER, BASIC_AUTH_PASSWORD). ESO reads them through the
+# SecretStore in vault-store.yaml and renders the bcrypt htpasswd line
+# Traefik expects.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: exportcomments-frontend-newui-auth
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: vault-exportcomments-frontend-newui-dev
+  target:
+    name: exportcomments-frontend-newui-auth
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      engineVersion: v2
+      mergePolicy: Replace
+      type: Opaque
+      metadata:
+        labels:
+          app: exportcomments-frontend-newui
+      data:
+        users: '{{ htpasswd .BASIC_AUTH_USER .BASIC_AUTH_PASSWORD "bcrypt" }}'
+  data:
+    - secretKey: BASIC_AUTH_USER
+      remoteRef:
+        key: dev/exportcomments-frontend-newui/app
+        property: BASIC_AUTH_USER
+    - secretKey: BASIC_AUTH_PASSWORD
+      remoteRef:
+        key: dev/exportcomments-frontend-newui/app
+        property: BASIC_AUTH_PASSWORD
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: exportcomments-frontend-newui-auth
+spec:
+  basicAuth:
+    secret: exportcomments-frontend-newui-auth

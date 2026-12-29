@@ -1,0 +1,24 @@
+# Vault access for every ExternalSecret in this namespace.
+# ESO authenticates with Vault kubernetes auth (role `exportcomments-frontend-newui-dev`,
+# policy read-only on secrets/data/dev/exportcomments-frontend-newui/*).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: exportcomments-frontend-newui-dev-eso
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: vault-exportcomments-frontend-newui-dev
+spec:
+  provider:
+    vault:
+      server: http://vault.vault.svc:8200
+      path: secrets
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: exportcomments-frontend-newui-dev
+          serviceAccountRef:
+            name: exportcomments-frontend-newui-dev-eso
