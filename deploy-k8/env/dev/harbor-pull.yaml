@@ -1,0 +1,39 @@
+# Image pull secret for harbor-ind-s2.intelligaia.com, sourced from Vault
+# secrets/dev/exportcomments-frontend-newui/harbor (DOCKER_SERVER, DOCKER_USERNAME,
+# DOCKER_PASSWORD - a pull-only Harbor robot account).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: harbor-pull
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: vault-exportcomments-frontend-newui-dev
+  target:
+    name: harbor-pull
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      engineVersion: v2
+      mergePolicy: Replace
+      type: kubernetes.io/dockerconfigjson
+      metadata:
+        labels:
+          app: exportcomments-frontend-newui
+      data:
+        .dockerconfigjson: |
+          {"auths":{"{{ .DOCKER_SERVER }}":{"username":"{{ .DOCKER_USERNAME }}","password":"{{ .DOCKER_PASSWORD }}","auth":"{{ printf "%s:%s" .DOCKER_USERNAME .DOCKER_PASSWORD | b64enc }}"}}}
+  data:
+    - secretKey: DOCKER_SERVER
+      remoteRef:
+        key: dev/exportcomments-frontend-newui/harbor
+        property: DOCKER_SERVER
+    - secretKey: DOCKER_USERNAME
+      remoteRef:
+        key: dev/exportcomments-frontend-newui/harbor
+        property: DOCKER_USERNAME
+    - secretKey: DOCKER_PASSWORD
+      remoteRef:
+        key: dev/exportcomments-frontend-newui/harbor
+        property: DOCKER_PASSWORD
